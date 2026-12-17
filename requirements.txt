@@ -1,1 +1,1 @@
-twilio
+twilio>=9.14.1
