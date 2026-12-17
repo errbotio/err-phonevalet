@@ -1,0 +1,12 @@
+[Core]
+Name = PhoneValet
+Module = phonevalet
+
+[Documentation]
+Description = manage your calls and sms by chatting
+
+[Python]
+Version = 3
+
+[Errbot]
+min = 6.1.0
