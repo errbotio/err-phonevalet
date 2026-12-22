@@ -3,7 +3,15 @@ from typing import Any
 
 from errbot import BotPlugin, botcmd, webhook
 from twilio.rest import Client
+from twilio.twiml.messaging_response import MessagingResponse
 from twilio.twiml.voice_response import VoiceResponse
+
+TWIML_HEADERS = {"Content-Type": "text/xml; charset=utf-8"}
+
+
+def twiml_response(response: VoiceResponse | MessagingResponse) -> tuple[str, int, dict[str, str]]:
+    """Build a Flask response tuple with the XML content type required by Twilio."""
+    return str(response), 200, TWIML_HEADERS
 
 
 def parse_webhook_params(incoming: Any) -> dict[str, Any]:
@@ -133,14 +141,14 @@ class PhoneValet(BotPlugin):
         params = parse_webhook_params(incoming_request)
         if params.get("CallStatus") == "completed":
             self._notify_room(f"Valet: {contact} hanged up")
-            return "OK"
+            return twiml_response(VoiceResponse())
         self.log.debug("Next action for contact=%s", contact)
         if contact not in self.next_action:
             self.log.warning("No next action found for contact=%s", contact)
-            return str(VoiceResponse())
+            return twiml_response(VoiceResponse())
         action_name, response = self.next_action[contact]
         self._notify_room(f"Valet: {action_name}...")
-        return str(response)
+        return twiml_response(response)
 
     @webhook("/call_hangup/<string:contact>/", raw=True)
     def call_hangup(self, incoming_request, contact=None):
@@ -166,8 +174,8 @@ class PhoneValet(BotPlugin):
                 twilio_response.pause(length=10)
                 twilio_response.dial(real)
                 self.pending_calls[name] = params
-                return str(twilio_response)
-        return str(twilio_response)
+                return twiml_response(twilio_response)
+        return twiml_response(twilio_response)
 
     @webhook("/incoming_sms/", raw=True)
     def incoming_sms(self, incoming_request):
@@ -179,7 +187,7 @@ class PhoneValet(BotPlugin):
         for name, (_real, twilio_number) in self.get("contacts", {}).items():
             if twilio_number and twilio_number == to_number:
                 self._notify_room(f'@{name} {from_number} is sending you an SMS :\n\n "{body}"')
-        return "OK"
+        return twiml_response(MessagingResponse())
 
     @webhook("/incoming_vm/<string:contact>/", raw=True)
     def incoming_vm(self, incoming_request, contact=None):

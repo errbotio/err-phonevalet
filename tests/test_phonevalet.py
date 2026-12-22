@@ -222,6 +222,7 @@ class TestPhoneValetPlugin:
             data={"Called": "+15550199", "Caller": "+15550999", "CallSid": "CA111"},
         )
         assert response.status_code == 200
+        assert response.mimetype == "text/xml"
         body = response.get_data(as_text=True)
         assert "<Say>Please wait a moment while we try to contact gbin</Say>" in body
         assert '<Pause length="10" />' in body
@@ -240,6 +241,7 @@ class TestPhoneValetPlugin:
                 data={"Called": "+15559999", "Caller": "+15550999", "CallSid": "CA222"},
             )
         assert unknown_resp.status_code == 200
+        assert unknown_resp.mimetype == "text/xml"
         assert "<Response />" in unknown_resp.get_data(as_text=True)
         mock_send.assert_not_called()
 
@@ -309,18 +311,21 @@ class TestPhoneValetPlugin:
         # Active call retrieves stored TwiML
         resp = client.post("/next_action/bob/", data={"CallStatus": "in-progress"})
         assert resp.status_code == 200
+        assert resp.mimetype == "text/xml"
         assert "<Say>Dinner is ready</Say>" in resp.get_data(as_text=True)
         assert "Valet: bob has picked up..." in testbot.pop_message()
 
         # Completed call notifies hangup
         resp_done = client.post("/next_action/bob/", data={"CallStatus": "completed"})
         assert resp_done.status_code == 200
-        assert resp_done.get_data(as_text=True) == "OK"
+        assert resp_done.mimetype == "text/xml"
+        assert "<Response />" in resp_done.get_data(as_text=True)
         assert "Valet: bob hanged up" in testbot.pop_message()
 
         # Missing contact action returns empty TwiML
         resp_missing = client.post("/next_action/nobody/", data={"CallStatus": "in-progress"})
         assert resp_missing.status_code == 200
+        assert resp_missing.mimetype == "text/xml"
         assert "<Response />" in resp_missing.get_data(as_text=True)
 
         # Call hangup status callback
@@ -340,7 +345,8 @@ class TestPhoneValetPlugin:
             data={"To": "+15550199", "From": "+15550888", "Body": "See you at 5!"},
         )
         assert sms_resp.status_code == 200
-        assert sms_resp.get_data(as_text=True) == "OK"
+        assert sms_resp.mimetype == "text/xml"
+        assert "<Response />" in sms_resp.get_data(as_text=True)
         sms_msg = testbot.pop_message()
         assert "@gbin +15550888 is sending you an SMS" in sms_msg
         assert "See you at 5!" in sms_msg
